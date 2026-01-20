@@ -1,0 +1,171 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <time.h>
+#include <string.h>
+
+#define NUM_THREADS 4
+
+// for passing data to threads
+typedef struct {
+    int *arr;
+    int left;
+    int right;
+    int depth;
+} ThreadData;
+
+//barrier manually created
+typedef struct {
+    pthread_mutex_t mutex;
+    pthread_cond_t cond;
+    int count;
+    int waiting;
+} barrier_t;
+
+barrier_t barrier;
+
+void barrier_init(barrier_t *b, int count) {
+    b->count = count;
+    b->waiting = 0;
+    pthread_mutex_init(&b->mutex, NULL);
+    pthread_cond_init(&b->cond, NULL);
+}
+
+void barrier_wait(barrier_t *b) {
+    pthread_mutex_lock(&b->mutex);
+    b->waiting++;
+    
+    if (b->waiting < b->count) {
+        pthread_cond_wait(&b->cond, &b->mutex);
+    } else {
+        b->waiting = 0;
+        pthread_cond_broadcast(&b->cond);
+    }
+    
+    pthread_mutex_unlock(&b->mutex);
+}
+
+void barrier_destroy(barrier_t *b) {
+    pthread_mutex_destroy(&b->mutex);
+    pthread_cond_destroy(&b->cond);
+}
+
+// firstly, 
+void generate_rand_arr(int *arr, int size) { //generate randpm array
+    for (int i = 0; i < size; i++) {
+        arr[i] = rand() % 10000;
+    }
+}
+
+// function for verifying if array is sorted
+int arr_sorted(int *arr, int size) {
+    for (int i = 0; i < size - 1; i++) {
+        if (arr[i] > arr[i + 1]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+//function for odd-even transposition sort
+void *odd_even_sort_thread(void *arg) {
+    ThreadData *data = (ThreadData *)arg;
+    int *arr = data->arr;
+    int size = data->size;
+    int thread_id = data->thread_id;
+    
+    for (int phase = 0; phase < size; phase++) {
+        // for determining if its an even or odd phase
+        int start = phase % 2;
+        
+        // each thread processes a subset of pairs
+        for (int i = start + thread_id; i < size - 1; i += NUM_THREADS * 2) {
+            if (i + 1 < size && arr[i] > arr[i + 1]) {
+                int temp = arr[i];
+                arr[i] = arr[i + 1];
+                arr[i + 1] = temp;
+            }
+        }
+        
+        //synchronizinf sabai threads after each phase
+        barrier_wait(&barrier);
+    }
+    
+    return NULL;
+}
+
+// parallel bubble sort using odd even 
+void parallel_bubble_sort(int *arr, int size) {
+    pthread_t threads[NUM_THREADS];
+    ThreadData thread_data[NUM_THREADS];
+    
+    // initializing barrier for synchronizing thread
+    barrier_init(&barrier, NUM_THREADS);
+    
+    // creating threads
+    for (int i = 0; i < NUM_THREADS; i++) {
+        thread_data[i].arr = arr;
+        thread_data[i].size = size;
+        thread_data[i].thread_id = i;
+        pthread_create(&threads[i], NULL, odd_even_sort_thread, &thread_data[i]);
+    }
+    
+    // waiting for all threads to complete
+    for (int i = 0; i < NUM_THREADS; i++) {
+        pthread_join(threads[i], NULL);
+    }
+    
+    // the. destrying barrier
+    barrier_destroy(&barrier);
+}
+
+
+// time in seconds for accuracy
+double get_time_seconds() {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1000000000.0;
+}
+
+int main() {
+    int sizes[] = {1000, 2000, 5000, 10000, 20000};
+    int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
+    
+    printf("Number of Threads: %d\n", NUM_THREADS);
+    printf("%-10s %-15s %-15s %-10s\n", "Size", "Time (seconds)", "Time (ms)", "Status");
+    
+    srand(time(NULL));
+    
+    for (int i = 0; i < num_sizes; i++) {
+        int size = sizes[i];
+        int *arr = (int *)malloc(size * sizeof(int));
+        
+        if (arr == NULL) {
+            printf("Memory allocation failed for size %d\n", size);
+            continue;
+        }
+        
+        // generating random array
+        generate_rand_arr(arr, size);
+        
+        // mesaruting exec time
+        double start_time = get_time_seconds();
+        sequential_merge_sort(arr, 0, size - 1);
+        double end_time = get_time_seconds();
+        
+        double total_time = end_time - start_time;
+        double total_ms = total_time * 1000.0;
+        
+        // verify sorting
+        int sorted = arr_sorted(arr, size);
+        
+        printf("%-10d %-15.6f %-15.2f %-10s\n", 
+               size, total_time, total_ms, 
+               sorted ? "Sorted" : "Failed");
+        
+        free(arr);
+    }
+    
+    
+    return 0;
+}
