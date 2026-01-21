@@ -5,7 +5,16 @@
 #include <string.h>
 
 #define NUM_THREADS 4
+#define NUM_TRIALS 5
 
+
+//for calcukating the median of the program
+int compare(const void*a, const void*b) {
+    double diff = *(double*)a - *(double*)b;
+    if (diff < 0) return -1;
+    if (diff > 0) return 1;
+    return 0;
+}
 // for passing data to threads
 typedef struct {
     int *arr;
@@ -131,8 +140,8 @@ int main() {
     int sizes[] = {1000, 2000, 5000, 10000, 20000};
     int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
-    printf(" Parallel Bubble Sort Performance Analysis \n");
-    printf("Number of Threads: %d\n", NUM_THREADS);
+    printf("Parallel Bubble Sort Performance Analysis \n");
+    printf("Number of Threads: %d, Trials per size: %d\n", NUM_THREADS, NUM_TRIALS);
     printf("%-10s %-15s %-15s %-10s\n", "Size", "Time (seconds)", "Time (ms)", "Status");
 
     
@@ -147,7 +156,12 @@ int main() {
             continue;
         }
         
-        // generating random array
+        double times[NUM_TRIALS];
+        int valid_runs = 0;
+        int sorting_failed =0 ;
+
+        for (int trial = 0; trial < NUM_TRIALS; trial++){
+            // generating random array
         generate_rand_arr(arr, size);
         
         // mesaruting exec time
@@ -159,11 +173,26 @@ int main() {
         double total_ms = total_time * 1000.0;
         
         // verify sorting
-        int sorted = arr_sorted(arr, size);
-        
-        printf("%-10d %-15.6f %-15.2f %-10s\n", 
-               size, total_time, total_ms, 
-               sorted ? "Sorted" : "Failed");
+        if (arr_sorted(arr, size)) {
+            times[valid_runs++] = end_time - start_time;
+        } else {
+            sorting_failed = 1;
+            printf("Warning: sorting failed in trial %d for size %d\n", trial+1, size);
+        }
+    }
+        if (valid_runs > 0) {
+            //here calculating the median 
+             qsort(times, valid_runs, sizeof(double), compare);
+             double median_time = times[valid_runs/2];
+             double median_ms = median_time * 1000.0;
+
+             printf("%-10d %-15.6f %-15.2f %-10s\n", 
+                   size, median_time, median_ms, 
+                   sorting_failed ? "Partial Fail" : "Sorted");
+        } else {
+            printf("%-10d %-15s %-15s %-10s\n", 
+                   size, "N/A", "N/A", "All Failed");
+        }
         
         free(arr);
     }
