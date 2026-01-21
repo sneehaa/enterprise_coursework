@@ -159,6 +159,7 @@ int main() {
     int sizes[] = {10000, 50000, 100000, 200000, 500000};
     int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
+    printf(" Parallel Merge Sort Performance Analysis \n");
     printf("Max Threads: %d, Threshold: %d\n\n", MAX_THREADS, THRESHOLD);
     printf("%-10s %-15s %-15s %-10s\n", "Size", "Time (seconds)", "Time (ms)", "Status");
     
@@ -178,7 +179,7 @@ int main() {
         
         // mesaruting exec time
         double start_time = get_time_seconds();
-        sequential_merge_sort(arr, 0, size - 1);
+        parallel_merge_sort(arr, size);
         double end_time = get_time_seconds();
         
         double total_time = end_time - start_time;

@@ -9,9 +9,9 @@
 // for passing data to threads
 typedef struct {
     int *arr;
-    int left;
-    int right;
-    int depth;
+    int size;
+    int start_index;
+    int thread_id;
 } ThreadData;
 
 //barrier manually created
@@ -77,17 +77,18 @@ void *odd_even_sort_thread(void *arg) {
     for (int phase = 0; phase < size; phase++) {
         // for determining if its an even or odd phase
         int start = phase % 2;
+
+         // each thread processes a subset of pairs
+        for (int i = start + 2 * thread_id; i < size - 1; i += 2 * NUM_THREADS) {
+    if (arr[i] > arr[i + 1]) {
+        int temp = arr[i];
+        arr[i] = arr[i + 1];
+        arr[i + 1] = temp;
+    }
+}
+
         
-        // each thread processes a subset of pairs
-        for (int i = start + thread_id; i < size - 1; i += NUM_THREADS * 2) {
-            if (i + 1 < size && arr[i] > arr[i + 1]) {
-                int temp = arr[i];
-                arr[i] = arr[i + 1];
-                arr[i + 1] = temp;
-            }
-        }
-        
-        //synchronizinf sabai threads after each phase
+         //synchronizinf sabai threads after each phase
         barrier_wait(&barrier);
     }
     
@@ -101,7 +102,7 @@ void parallel_bubble_sort(int *arr, int size) {
     
     // initializing barrier for synchronizing thread
     barrier_init(&barrier, NUM_THREADS);
-    
+
     // creating threads
     for (int i = 0; i < NUM_THREADS; i++) {
         thread_data[i].arr = arr;
@@ -110,15 +111,14 @@ void parallel_bubble_sort(int *arr, int size) {
         pthread_create(&threads[i], NULL, odd_even_sort_thread, &thread_data[i]);
     }
     
-    // waiting for all threads to complete
+ // waiting for all threads to complete
     for (int i = 0; i < NUM_THREADS; i++) {
         pthread_join(threads[i], NULL);
     }
     
-    // the. destrying barrier
+ // the. destrying barrier
     barrier_destroy(&barrier);
 }
-
 
 // time in seconds for accuracy
 double get_time_seconds() {
@@ -131,8 +131,10 @@ int main() {
     int sizes[] = {1000, 2000, 5000, 10000, 20000};
     int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
+    printf(" Parallel Bubble Sort Performance Analysis \n");
     printf("Number of Threads: %d\n", NUM_THREADS);
     printf("%-10s %-15s %-15s %-10s\n", "Size", "Time (seconds)", "Time (ms)", "Status");
+
     
     srand(time(NULL));
     
@@ -150,7 +152,7 @@ int main() {
         
         // mesaruting exec time
         double start_time = get_time_seconds();
-        sequential_merge_sort(arr, 0, size - 1);
+        parallel_bubble_sort(arr, size);
         double end_time = get_time_seconds();
         
         double total_time = end_time - start_time;
@@ -165,7 +167,6 @@ int main() {
         
         free(arr);
     }
-    
     
     return 0;
 }

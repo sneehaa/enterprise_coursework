@@ -89,6 +89,7 @@ int main() {
     int sizes[] = {10000, 50000, 100000, 200000, 500000};
     int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
+    printf(" Sequential Merge Sort Performance Analysis \n");
     printf("%-10s %-15s %-15s %-10s\n", "Size", "Time (seconds)", "Time (ms)", "Status");
     
     srand(time(NULL));
